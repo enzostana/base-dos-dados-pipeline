@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Environment variables and credentials
+.env
+*credentials*.json
+*service-account*.json
+*.pem
+*.key
+
+# Local data and warehouse artifacts (sample Parquet files are versioned)
+data/raw/
+data/processed/
+
+# dbt artifacts
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+dbt/.user.yml
+logs/
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
