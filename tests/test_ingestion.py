@@ -1,14 +1,15 @@
-"""Tests for Base dos Dados SQL queries, config, and offline ingestion."""
+"""Tests for Base dos Dados SQL queries, config, schema validation, and offline ingestion."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 import duckdb
+import pandas as pd
 import pytest
 
 from src.config import PROJECT_ROOT, PipelineConfig
-from src.ingestion.extract import run_ingestion
+from src.ingestion.extract import SchemaValidationError, load_raw_to_duckdb, run_ingestion
 from src.ingestion.queries import TABLE_NAMES, build_queries
 
 
@@ -74,3 +75,15 @@ def test_bigquery_mode_requires_billing_project_id(tmp_path: Path) -> None:
     )
     with pytest.raises(ValueError, match="BD_BILLING_PROJECT_ID"):
         run_ingestion(config=cfg)
+
+
+def test_load_raw_rejects_invalid_schema(tmp_path: Path) -> None:
+    bad_parquet = tmp_path / "br_ibge_pib__municipio.parquet"
+    pd.DataFrame({"id_municipio": ["3304557"], "ano": [2023]}).to_parquet(
+        bad_parquet, index=False
+    )
+    with pytest.raises(SchemaValidationError, match="missing required columns"):
+        load_raw_to_duckdb(
+            {"br_ibge_pib__municipio": bad_parquet},
+            tmp_path / "processed" / "schema_err.duckdb",
+        )
