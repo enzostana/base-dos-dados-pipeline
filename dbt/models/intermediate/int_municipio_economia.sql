@@ -10,42 +10,84 @@ with pib_series as (
         va_industria_brl,
         va_servicos_brl,
         va_adespss_brl,
+        lag(ano_pib) over (
+            partition by id_municipio
+            order by ano_pib
+        ) as ano_pib_anterior,
         lag(pib_brl) over (
             partition by id_municipio
             order by ano_pib
-        ) as pib_ano_anterior_brl,
-        row_number() over (
-            partition by id_municipio
-            order by ano_pib desc
-        ) as rn_latest
+        ) as pib_ano_anterior_brl
     from {{ ref('stg_ibge_pib') }}
+),
+
+-- Lock cross-municipality GDP comparison to a single global maximum reference year
+-- so municipalities with different latest years are never mixed in totals or quartiles.
+max_ano as (
+    select max(ano_pib) as ano_pib_max_global
+    from pib_series
 ),
 
 latest_pib as (
     select
-        id_municipio,
-        ano_pib as ano_pib_referencia,
-        pib_brl,
-        pib_milhoes_brl,
-        impostos_liquidos_brl,
-        va_total_brl,
-        va_agropecuaria_brl,
-        va_industria_brl,
-        va_servicos_brl,
-        va_adespss_brl,
+        p.id_municipio,
+        p.ano_pib as ano_pib_referencia,
+        p.pib_brl,
+        p.pib_milhoes_brl,
+        p.impostos_liquidos_brl,
+        p.va_total_brl,
+        p.va_agropecuaria_brl,
+        p.va_industria_brl,
+        p.va_servicos_brl,
+        p.va_adespss_brl,
         case
-            when pib_ano_anterior_brl is not null and pib_ano_anterior_brl > 0
-                then round(((pib_brl - pib_ano_anterior_brl)::double / pib_ano_anterior_brl::double) * 100.0, 2)
+            when p.ano_pib_anterior = p.ano_pib - 1
+             and p.pib_ano_anterior_brl is not null
+             and p.pib_ano_anterior_brl > 0
+                then round(
+                    (
+                        cast(p.pib_brl - p.pib_ano_anterior_brl as {{ dbt.type_float() }})
+                        / cast(p.pib_ano_anterior_brl as {{ dbt.type_float() }})
+                    ) * 100.0,
+                    2
+                )
         end as crescimento_pib_yoy_pct,
-        round((va_agropecuaria_brl::double / nullif(va_total_brl::double, 0)) * 100.0, 2) as pct_va_agropecuaria,
-        round((va_industria_brl::double / nullif(va_total_brl::double, 0)) * 100.0, 2) as pct_va_industria,
-        round((va_servicos_brl::double / nullif(va_total_brl::double, 0)) * 100.0, 2) as pct_va_servicos,
-        round((va_adespss_brl::double / nullif(va_total_brl::double, 0)) * 100.0, 2) as pct_va_adespss,
-        ntile(4) over (order by pib_brl asc) as quartil_pib
-    from pib_series
-    where rn_latest = 1
+        round(
+            (
+                cast(p.va_agropecuaria_brl as {{ dbt.type_float() }})
+                / nullif(cast(p.va_total_brl as {{ dbt.type_float() }}), 0)
+            ) * 100.0,
+            2
+        ) as pct_va_agropecuaria,
+        round(
+            (
+                cast(p.va_industria_brl as {{ dbt.type_float() }})
+                / nullif(cast(p.va_total_brl as {{ dbt.type_float() }}), 0)
+            ) * 100.0,
+            2
+        ) as pct_va_industria,
+        round(
+            (
+                cast(p.va_servicos_brl as {{ dbt.type_float() }})
+                / nullif(cast(p.va_total_brl as {{ dbt.type_float() }}), 0)
+            ) * 100.0,
+            2
+        ) as pct_va_servicos,
+        round(
+            (
+                cast(p.va_adespss_brl as {{ dbt.type_float() }})
+                / nullif(cast(p.va_total_brl as {{ dbt.type_float() }}), 0)
+            ) * 100.0,
+            2
+        ) as pct_va_adespss,
+        ntile(4) over (order by p.pib_brl asc) as quartil_pib
+    from pib_series as p
+    inner join max_ano as ma
+        on p.ano_pib = ma.ano_pib_max_global
 ),
 
+-- Note: rj_regioes_governo only covers RJ municipalities. For other states (TARGET_UF != RJ),
+-- regiao_governo falls back to IBGE nome_regiao_intermediaria and is_regiao_metropolitana defaults to false.
 joined as (
     select
         m.id_municipio,

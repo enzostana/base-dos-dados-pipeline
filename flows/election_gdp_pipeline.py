@@ -8,17 +8,99 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
+import duckdb
 from prefect import flow, get_run_logger, task
 
 from src.config import PipelineConfig
-from src.ingestion.extract import run_ingestion
+from src.ingestion.extract import SchemaValidationError, run_ingestion
 from src.quality.checks import (
-    MART_EXPECTATIONS,
-    RAW_EXPECTATIONS,
     TableCheckResult,
+    build_mart_expectations,
+    build_raw_expectations,
     run_quality_checks,
 )
+
+NON_RETRYABLE_TYPES: tuple[type[BaseException], ...] = (
+    ValueError,
+    TypeError,
+    KeyError,
+    ImportError,
+    FileNotFoundError,
+    PermissionError,
+    SchemaValidationError,
+    duckdb.BinderException,
+    duckdb.CatalogException,
+    duckdb.ParserException,
+    duckdb.InvalidInputException,
+    duckdb.ConversionException,
+)
+
+NON_RETRYABLE_CLASS_NAMES: frozenset[str] = frozenset(
+    {
+        "DefaultCredentialsError",
+        "RefreshError",
+        "GoogleAuthError",
+        "Unauthorized",
+        "Forbidden",
+        "BadRequest",
+        "NotFound",
+        "ArrowInvalid",
+        "SchemaValidationError",
+    }
+)
+
+TRANSIENT_TYPES: tuple[type[BaseException], ...] = (
+    TimeoutError,
+    ConnectionError,
+)
+
+TRANSIENT_CLASS_NAMES: frozenset[str] = frozenset(
+    {
+        "ServiceUnavailable",
+        "TooManyRequests",
+        "InternalServerError",
+        "BadGateway",
+        "GatewayTimeout",
+        "DeadlineExceeded",
+        "RetryError",
+        "ConnectTimeout",
+        "ReadTimeout",
+        "ConnectionTimeout",
+        "ChunkedEncodingError",
+        "RemoteDisconnected",
+        "TransientIngestionError",
+    }
+)
+
+
+def is_transient_ingestion_error(exc: BaseException | None) -> bool:
+    """Return True only for transient network/API errors; never retry auth or schema failures."""
+    if exc is None:
+        return False
+
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        cls_name = type(current).__name__
+        if isinstance(current, NON_RETRYABLE_TYPES) or cls_name in NON_RETRYABLE_CLASS_NAMES:
+            return False
+        if isinstance(current, TRANSIENT_TYPES) or cls_name in TRANSIENT_CLASS_NAMES:
+            return True
+        current = current.__cause__ or current.__context__
+
+    return False
+
+
+def should_retry_ingestion(_task: Any, _task_run: Any, state: Any) -> bool:
+    """Prefect retry condition: retry ingestion only on transient errors."""
+    try:
+        result = state.result(raise_on_failure=False)
+    except Exception:  # pragma: no cover - defensive fallback
+        return False
+    return isinstance(result, BaseException) and is_transient_ingestion_error(result)
 
 
 def _resolve_dbt_executable() -> str:
@@ -32,7 +114,12 @@ def _resolve_dbt_executable() -> str:
     raise FileNotFoundError("Could not find `dbt` executable in the virtual environment or PATH.")
 
 
-@task(name="ingest-base-dos-dados", retries=1, retry_delay_seconds=5)
+@task(
+    name="ingest-base-dos-dados",
+    retries=2,
+    retry_delay_seconds=5,
+    retry_condition_fn=should_retry_ingestion,
+)
 def ingest_task(mode: str | None = None, config: PipelineConfig | None = None) -> dict[str, int]:
     """Extract tables (offline sample or BigQuery) and load into DuckDB `raw` schema."""
     logger = get_run_logger()
@@ -42,10 +129,15 @@ def ingest_task(mode: str | None = None, config: PipelineConfig | None = None) -
 
 
 @task(name="validate-raw-tables")
-def validate_raw_task(duckdb_path: Path) -> list[TableCheckResult]:
-    """Verify non-empty row counts and non-null keys on raw tables."""
+def validate_raw_task(
+    duckdb_path: Path,
+    mode: str = "sample",
+    target_uf: str = "RJ",
+) -> list[TableCheckResult]:
+    """Verify realistic row counts and non-null keys on raw tables."""
     logger = get_run_logger()
-    results = run_quality_checks(duckdb_path, RAW_EXPECTATIONS)
+    expectations = build_raw_expectations(mode=mode, target_uf=target_uf)
+    results = run_quality_checks(duckdb_path, expectations)
     for res in results:
         logger.info("RAW check passed: %s (%d rows)", res.full_name, res.row_count)
     return results
@@ -86,10 +178,15 @@ def dbt_build_task(dbt_dir: Path, duckdb_path: Path) -> str:
 
 
 @task(name="validate-mart-tables")
-def validate_marts_task(duckdb_path: Path) -> list[TableCheckResult]:
-    """Verify non-empty row counts and non-null keys on published mart tables."""
+def validate_marts_task(
+    duckdb_path: Path,
+    mode: str = "sample",
+    target_uf: str = "RJ",
+) -> list[TableCheckResult]:
+    """Verify realistic row counts and non-null keys on published mart tables."""
     logger = get_run_logger()
-    results = run_quality_checks(duckdb_path, MART_EXPECTATIONS)
+    expectations = build_mart_expectations(mode=mode, target_uf=target_uf)
+    results = run_quality_checks(duckdb_path, expectations)
     for res in results:
         logger.info("MART check passed: %s (%d rows)", res.full_name, res.row_count)
     return results
@@ -104,9 +201,9 @@ def election_gdp_pipeline(
     cfg = config or PipelineConfig.from_env(mode_override=mode)
 
     raw_counts = ingest_task(mode=cfg.mode, config=cfg)
-    raw_checks = validate_raw_task(cfg.duckdb_path)
+    raw_checks = validate_raw_task(cfg.duckdb_path, mode=cfg.mode, target_uf=cfg.target_uf)
     dbt_build_task(cfg.dbt_dir, cfg.duckdb_path)
-    mart_checks = validate_marts_task(cfg.duckdb_path)
+    mart_checks = validate_marts_task(cfg.duckdb_path, mode=cfg.mode, target_uf=cfg.target_uf)
 
     return {
         "mode": cfg.mode,

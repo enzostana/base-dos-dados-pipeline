@@ -4,20 +4,21 @@ with source as (
 
 cleaned as (
     select
-        cast(ano as varchar) || '-' || cast(sequencial_candidato as varchar) as candidato_key,
-        cast(ano as integer) as ano_eleicao,
-        upper(trim(cast(sigla_uf as varchar))) as sigla_uf,
-        cast(id_municipio as varchar) as id_municipio,
-        cast(sequencial_candidato as varchar) as sequencial_candidato,
-        cast(numero_candidato as varchar) as numero_candidato,
-        trim(cast(nome_urna as varchar)) as nome_urna,
-        lower(trim(cast(cargo as varchar))) as cargo,
-        upper(trim(cast(sigla_partido as varchar))) as sigla_partido,
-        lower(trim(cast(genero as varchar))) as genero,
-        lower(trim(cast(raca as varchar))) as raca,
-        lower(trim(cast(instrucao as varchar))) as instrucao,
-        cast(idade as integer) as idade,
-        lower(trim(cast(situacao as varchar))) as situacao
+        cast(ano as {{ dbt.type_string() }})
+            || '-' || cast(sequencial_candidato as {{ dbt.type_string() }}) as candidato_key,
+        cast(ano as {{ dbt.type_int() }}) as ano_eleicao,
+        upper(trim(cast(sigla_uf as {{ dbt.type_string() }}))) as sigla_uf,
+        cast(id_municipio as {{ dbt.type_string() }}) as id_municipio,
+        cast(sequencial_candidato as {{ dbt.type_string() }}) as sequencial_candidato,
+        cast(numero_candidato as {{ dbt.type_string() }}) as numero_candidato,
+        trim(cast(nome_urna as {{ dbt.type_string() }})) as nome_urna,
+        lower(trim(cast(cargo as {{ dbt.type_string() }}))) as cargo,
+        upper(trim(cast(sigla_partido as {{ dbt.type_string() }}))) as sigla_partido,
+        lower(trim(cast(genero as {{ dbt.type_string() }}))) as genero,
+        lower(trim(cast(raca as {{ dbt.type_string() }}))) as raca,
+        lower(trim(cast(instrucao as {{ dbt.type_string() }}))) as instrucao,
+        cast(idade as {{ dbt.type_int() }}) as idade,
+        lower(trim(cast(situacao as {{ dbt.type_string() }}))) as situacao
     from source
     where sequencial_candidato is not null
 )

@@ -4,8 +4,10 @@ models:
   - name: mart_eleicao_pib_municipio
     description: >
       Primary analytical mart at the municipality grain (1 row per municipality),
-      combining 2024 municipal election outcomes and electoral competitiveness with
-      latest IBGE municipal GDP and sectoral structure.
+      combining municipal election outcomes and nominal-vote electoral competitiveness
+      with single-year IBGE municipal GDP and sectoral structure. Uses LEFT JOINs so
+      municipalities without a defined elected mayor (e.g., sub judice or pending
+      supplementary elections) remain in the mart with is_resultado_prefeito_pendente = true.
     columns:
       - name: id_municipio
         description: 7-digit IBGE municipality code (primary key).
@@ -16,32 +18,48 @@ models:
         description: Official municipality name.
         data_tests:
           - not_null
+      - name: nome_uf
+        description: Official Brazilian state name.
+        data_tests:
+          - not_null
       - name: pib_brl
-        description: Latest available municipal GDP in current BRL.
+        description: Municipal GDP in current BRL for the global reference year.
+        data_tests:
+          - not_null
+      - name: is_resultado_prefeito_pendente
+        description: True when no elected mayor is defined in the decisive round (e.g., sub judice or supplementary election).
         data_tests:
           - not_null
       - name: partido_prefeito_eleito
-        description: Political party of the elected mayor in 2024.
+        description: Political party of the elected mayor (NULL when is_resultado_prefeito_pendente is true).
         data_tests:
-          - not_null
+          - not_null:
+              config:
+                where: "not is_resultado_prefeito_pendente"
           - relationships:
               arguments:
-                to: ref('mart_partidos_desempenho_rj')
+                to: ref('mart_partidos_desempenho')
                 field: sigla_partido
+              config:
+                where: "partido_prefeito_eleito is not null"
       - name: nep_prefeito_t1
-        description: First-round mayoral Effective Number of Candidates (Laakso-Taagepera index).
+        description: First-round mayoral Effective Number of Candidates on a nominal-vote basis (Laakso-Taagepera index).
         data_tests:
-          - not_null
+          - not_null:
+              config:
+                where: "votos_nominais_prefeito_t1 is not null"
+      - name: votos_nominais_vereador
+        description: Sum of nominal candidate votes in the city council race (excludes votos de legenda).
       - name: faixa_pib
         description: Municipal GDP quartile label.
         data_tests:
           - not_null
 
-  - name: mart_partidos_desempenho_rj
+  - name: mart_partidos_desempenho
     description: >
-      Party-level electoral and economic footprint across Rio de Janeiro municipalities
-      in 2024, aggregating mayoralties won, council seats won, vote totals, and
-      municipal GDP governed by elected mayors.
+      State-agnostic party-level electoral and economic footprint across all loaded
+      municipalities, aggregating mayoralties won, council seats won, nominal vote totals,
+      and municipal GDP governed by elected mayors.
     columns:
       - name: sigla_partido
         description: Brazilian political party abbreviation (primary key).
@@ -49,11 +67,15 @@ models:
           - unique
           - not_null
       - name: qtd_prefeituras_conquistadas
-        description: Number of mayoralties won in 2024.
+        description: Number of mayoralties won in decisive rounds.
         data_tests:
           - not_null
       - name: pib_governado_brl
-        description: Sum of latest municipal GDP across municipalities where the party won the mayoralty.
+        description: Sum of municipal GDP across municipalities where the party won the mayoralty.
+        data_tests:
+          - not_null
+      - name: votos_nominais_vereador
+        description: Sum of nominal candidate votes for city council (excludes votos de legenda).
         data_tests:
           - not_null
       - name: qtd_vereadores_eleitos
@@ -65,6 +87,9 @@ models:
     description: >
       Municipal representation mart comparing candidate pools against elected officials
       by gender, race, education, and age across GDP tiers and offices.
+      Note: pct_mulheres_candidatas is a municipal aggregate across all parties; Brazil's
+      statutory 30% gender quota (Lei 9.504/1997, art. 10, par. 3) is enforced per party
+      or federation slate, not at the municipal aggregate level.
     columns:
       - name: representatividade_key
         description: Surrogate primary key (ano_eleicao-id_municipio-cargo).
@@ -87,10 +112,12 @@ models:
               arguments:
                 values: ['prefeito', 'vereador']
       - name: pct_mulheres_candidatas
-        description: Share of female candidates (%).
+        description: Municipal aggregate share of female candidates across all slates (%).
         data_tests:
           - not_null
       - name: pct_mulheres_eleitas
-        description: Share of female elected officials (%).
+        description: Share of female elected officials (%; NULL if qtd_eleitos = 0, e.g., sub judice mayoral race).
         data_tests:
-          - not_null
+          - not_null:
+              config:
+                where: "qtd_eleitos > 0"

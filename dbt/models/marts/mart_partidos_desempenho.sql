@@ -10,8 +10,8 @@ muni_pib as (
     from {{ ref('int_municipio_economia') }}
 ),
 
-total_pib_estado as (
-    select sum(pib_brl) as pib_total_amostra_brl
+total_pib_carregado as (
+    select sum(pib_brl) as pib_total_carregado_brl
     from muni_pib
 ),
 
@@ -33,7 +33,7 @@ partido_vereador as (
     select
         sigla_partido,
         count(distinct sequencial_candidato) as qtd_candidatos_vereador,
-        sum(votos) as votos_vereador,
+        sum(votos) as votos_nominais_vereador,
         sum(case when is_eleito then 1 else 0 end) as qtd_vereadores_eleitos
     from votos
     where cargo = 'vereador'
@@ -54,28 +54,37 @@ final as (
         coalesce(pp.votos_prefeito_t1, 0) as votos_prefeito_t1,
         coalesce(pp.qtd_prefeituras_conquistadas, 0) as qtd_prefeituras_conquistadas,
         coalesce(pp.pib_governado_brl, 0) as pib_governado_brl,
-        round(coalesce(pp.pib_governado_brl, 0)::double / 1000000000.0, 2) as pib_governado_bilhoes_brl,
         round(
-            (coalesce(pp.pib_governado_brl, 0)::double / nullif(tpe.pib_total_amostra_brl::double, 0)) * 100.0,
+            cast(coalesce(pp.pib_governado_brl, 0) as {{ dbt.type_float() }}) / 1000000000.0,
+            2
+        ) as pib_governado_bilhoes_brl,
+        round(
+            (
+                cast(coalesce(pp.pib_governado_brl, 0) as {{ dbt.type_float() }})
+                / nullif(cast(tpc.pib_total_carregado_brl as {{ dbt.type_float() }}), 0)
+            ) * 100.0,
             2
         ) as pct_pib_governado,
         case
             when coalesce(pp.qtd_prefeituras_conquistadas, 0) > 0
                 then round(
-                    (pp.pib_governado_brl::double / pp.qtd_prefeituras_conquistadas::double) / 1000000000.0,
+                    (
+                        cast(pp.pib_governado_brl as {{ dbt.type_float() }})
+                        / cast(pp.qtd_prefeituras_conquistadas as {{ dbt.type_float() }})
+                    ) / 1000000000.0,
                     2
                 )
             else 0.0
         end as pib_medio_prefeitura_bilhoes_brl,
         coalesce(pv.qtd_candidatos_vereador, 0) as qtd_candidatos_vereador,
-        coalesce(pv.votos_vereador, 0) as votos_vereador,
+        coalesce(pv.votos_nominais_vereador, 0) as votos_nominais_vereador,
         coalesce(pv.qtd_vereadores_eleitos, 0) as qtd_vereadores_eleitos
     from todos_partidos as tp
     left join partido_prefeito as pp
         on tp.sigla_partido = pp.sigla_partido
     left join partido_vereador as pv
         on tp.sigla_partido = pv.sigla_partido
-    cross join total_pib_estado as tpe
+    cross join total_pib_carregado as tpc
 )
 
 select * from final

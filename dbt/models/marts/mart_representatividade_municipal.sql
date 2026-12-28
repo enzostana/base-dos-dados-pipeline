@@ -28,7 +28,9 @@ economia as (
 
 agg as (
     select
-        cast(c.ano_eleicao as varchar) || '-' || c.id_municipio || '-' || c.cargo as representatividade_key,
+        cast(c.ano_eleicao as {{ dbt.type_string() }})
+            || '-' || c.id_municipio
+            || '-' || c.cargo as representatividade_key,
         c.ano_eleicao,
         c.id_municipio,
         c.nome_municipio,
@@ -42,43 +44,69 @@ agg as (
         count(*) as qtd_candidatos,
         sum(case when c.foi_eleito then 1 else 0 end) as qtd_eleitos,
         round(
-            (sum(case when c.genero = 'feminino' then 1 else 0 end)::double / nullif(count(*)::double, 0)) * 100.0,
+            (
+                cast(sum(case when c.genero = 'feminino' then 1 else 0 end) as {{ dbt.type_float() }})
+                / nullif(cast(count(*) as {{ dbt.type_float() }}), 0)
+            ) * 100.0,
             2
         ) as pct_mulheres_candidatas,
         round(
             (
-                sum(case when c.foi_eleito and c.genero = 'feminino' then 1 else 0 end)::double
-                / nullif(sum(case when c.foi_eleito then 1 else 0 end)::double, 0)
+                cast(
+                    sum(case when c.foi_eleito and c.genero = 'feminino' then 1 else 0 end)
+                    as {{ dbt.type_float() }}
+                )
+                / nullif(
+                    cast(sum(case when c.foi_eleito then 1 else 0 end) as {{ dbt.type_float() }}),
+                    0
+                )
             ) * 100.0,
             2
         ) as pct_mulheres_eleitas,
         round(
             (
-                sum(case when c.raca in ('preta', 'parda') then 1 else 0 end)::double
-                / nullif(count(*)::double, 0)
+                cast(
+                    sum(case when c.raca in ('preta', 'parda') then 1 else 0 end)
+                    as {{ dbt.type_float() }}
+                )
+                / nullif(cast(count(*) as {{ dbt.type_float() }}), 0)
             ) * 100.0,
             2
         ) as pct_negros_candidatos,
         round(
             (
-                sum(case when c.foi_eleito and c.raca in ('preta', 'parda') then 1 else 0 end)::double
-                / nullif(sum(case when c.foi_eleito then 1 else 0 end)::double, 0)
+                cast(
+                    sum(case when c.foi_eleito and c.raca in ('preta', 'parda') then 1 else 0 end)
+                    as {{ dbt.type_float() }}
+                )
+                / nullif(
+                    cast(sum(case when c.foi_eleito then 1 else 0 end) as {{ dbt.type_float() }}),
+                    0
+                )
             ) * 100.0,
             2
         ) as pct_negros_eleitos,
         round(
             (
-                sum(case when c.instrucao = 'ensino superior completo' then 1 else 0 end)::double
-                / nullif(count(*)::double, 0)
+                cast(
+                    sum(case when c.instrucao = 'ensino superior completo' then 1 else 0 end)
+                    as {{ dbt.type_float() }}
+                )
+                / nullif(cast(count(*) as {{ dbt.type_float() }}), 0)
             ) * 100.0,
             2
         ) as pct_superior_candidatos,
         round(
             (
-                sum(
-                    case when c.foi_eleito and c.instrucao = 'ensino superior completo' then 1 else 0 end
-                )::double
-                / nullif(sum(case when c.foi_eleito then 1 else 0 end)::double, 0)
+                cast(
+                    sum(
+                        case when c.foi_eleito and c.instrucao = 'ensino superior completo' then 1 else 0 end
+                    ) as {{ dbt.type_float() }}
+                )
+                / nullif(
+                    cast(sum(case when c.foi_eleito then 1 else 0 end) as {{ dbt.type_float() }}),
+                    0
+                )
             ) * 100.0,
             2
         ) as pct_superior_eleitos,

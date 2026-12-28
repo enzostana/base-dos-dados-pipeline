@@ -3,8 +3,11 @@ version: 2
 seeds:
   - name: rj_regioes_governo
     description: >
-      Reference mapping of Rio de Janeiro municipalities to state planning regions
+      Reference mapping of Rio de Janeiro (RJ) municipalities to state planning regions
       (Regioes de Governo) and Metropolitan Region membership.
+      Limitation: this seed is RJ-specific; when running the pipeline for another state
+      (TARGET_UF != RJ), int_municipio_economia falls back to IBGE's
+      nome_regiao_intermediaria for regiao_governo and sets is_regiao_metropolitana to false.
     columns:
       - name: id_municipio
         description: 7-digit IBGE municipality code.

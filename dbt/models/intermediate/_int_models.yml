@@ -3,9 +3,12 @@ version: 2
 models:
   - name: int_municipio_economia
     description: >
-      Latest available municipal GDP joined with Brazilian municipality directory
-      and Rio de Janeiro planning regions, including YoY growth, sectoral GVA shares,
-      GDP quartiles, and economic profile classification.
+      Municipal GDP for the single global maximum reference year joined with the
+      Brazilian municipality directory and the RJ planning regions seed, including
+      YoY growth, sectoral GVA shares, GDP quartiles, and economic profile classification.
+      Note: rj_regioes_governo only covers RJ municipalities; for other states,
+      regiao_governo falls back to nome_regiao_intermediaria and is_regiao_metropolitana
+      defaults to false.
     columns:
       - name: id_municipio
         description: 7-digit IBGE municipality code (primary key).
@@ -13,7 +16,7 @@ models:
           - unique
           - not_null
       - name: ano_pib_referencia
-        description: Most recent available IBGE GDP year for the municipality.
+        description: Global maximum IBGE GDP reference year used consistently across all municipalities.
         data_tests:
           - not_null
       - name: pib_brl
@@ -41,8 +44,10 @@ models:
 
   - name: int_eleicao_candidato_votos
     description: >
-      Candidate-level election results enriched with demographic traits, valid vote share,
-      within-race rank, and decisive-round flags.
+      Candidate-level election results enriched with demographic traits, nominal vote share,
+      within-race rank, and decisive-round flags. For proportional races (vereador), party-list
+      votes (votos de legenda) are excluded because only br_tse_eleicoes.resultados_candidato_municipio
+      is ingested.
     columns:
       - name: resultado_key
         description: Surrogate primary key (ano-turno-id_municipio-sequencial_candidato).
@@ -57,15 +62,20 @@ models:
               arguments:
                 to: ref('int_municipio_economia')
                 field: id_municipio
-      - name: pct_votos_validos
-        description: Candidate share of total valid votes in the municipality, office, and round (0 to 1).
+      - name: total_votos_nominais
+        description: Sum of nominal candidate votes in the municipality, office, and round (excludes votos de legenda for vereador).
+        data_tests:
+          - not_null
+      - name: pct_votos_nominais
+        description: Candidate share of total nominal votes in the municipality, office, and round (0 to 1; excludes votos de legenda for vereador).
         data_tests:
           - not_null
 
   - name: int_eleicao_municipio_competitividade
     description: >
-      Municipal electoral competitiveness indicators per office and round, including
-      Effective Number of Candidates (Laakso-Taagepera index) and victory margin.
+      Municipal electoral competitiveness indicators per office and round computed on a
+      nominal-vote basis, including Effective Number of Candidates (Laakso-Taagepera index)
+      and victory margin. For vereador, party-list votes (votos de legenda) are excluded.
     columns:
       - name: pleito_key
         description: Surrogate primary key (ano-turno-id_municipio-cargo).
@@ -80,7 +90,11 @@ models:
               arguments:
                 to: ref('int_municipio_economia')
                 field: id_municipio
+      - name: total_votos_nominais
+        description: Sum of nominal candidate votes in the race (excludes votos de legenda for vereador).
+        data_tests:
+          - not_null
       - name: nep_laakso_taagepera
-        description: Effective Number of Candidates (1 / sum(vote_share^2)).
+        description: Effective Number of Candidates (1 / sum(nominal_vote_share^2)).
         data_tests:
           - not_null

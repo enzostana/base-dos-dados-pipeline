@@ -1,4 +1,4 @@
-"""Tests for DuckDB row-count and non-null data quality checks."""
+"""Tests for DuckDB row-count, mode-aware thresholds, and non-null data quality checks."""
 
 from __future__ import annotations
 
@@ -7,7 +7,44 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from src.quality.checks import DataQualityError, TableExpectation, run_quality_checks
+from src.quality.checks import (
+    DataQualityError,
+    TableExpectation,
+    build_mart_expectations,
+    build_raw_expectations,
+    get_expected_municipalities,
+    run_quality_checks,
+)
+
+
+def test_expected_municipalities_by_mode_and_uf() -> None:
+    assert get_expected_municipalities(mode="sample", target_uf="RJ") == 24
+    assert get_expected_municipalities(mode="bigquery", target_uf="RJ") == 92
+    assert get_expected_municipalities(mode="bigquery", target_uf="SP") == 1
+    with pytest.raises(ValueError, match="Unsupported PIPELINE_MODE"):
+        get_expected_municipalities(mode="invalid")
+
+
+def test_expectations_use_realistic_min_rows() -> None:
+    raw_sample = {e.table: e for e in build_raw_expectations(mode="sample", target_uf="RJ")}
+    mart_sample = {e.table: e for e in build_mart_expectations(mode="sample", target_uf="RJ")}
+    assert raw_sample["br_bd_diretorios_brasil__municipio"].min_rows == 24
+    assert raw_sample["br_ibge_pib__municipio"].min_rows == 24
+    assert mart_sample["mart_eleicao_pib_municipio"].min_rows == 24
+    assert mart_sample["mart_partidos_desempenho"].min_rows == 5
+    assert mart_sample["mart_representatividade_municipal"].min_rows == 48
+    assert "partido_prefeito_eleito" not in mart_sample[
+        "mart_eleicao_pib_municipio"
+    ].non_null_columns
+    assert "is_resultado_prefeito_pendente" in mart_sample[
+        "mart_eleicao_pib_municipio"
+    ].non_null_columns
+
+    raw_bq_rj = {e.table: e for e in build_raw_expectations(mode="bigquery", target_uf="RJ")}
+    mart_bq_rj = {e.table: e for e in build_mart_expectations(mode="bigquery", target_uf="RJ")}
+    assert raw_bq_rj["br_bd_diretorios_brasil__municipio"].min_rows == 92
+    assert mart_bq_rj["mart_eleicao_pib_municipio"].min_rows == 92
+    assert mart_bq_rj["mart_representatividade_municipal"].min_rows == 184
 
 
 def test_quality_checks_pass_on_valid_table(tmp_path: Path) -> None:

@@ -15,6 +15,63 @@ from src.ingestion.queries import TABLE_NAMES, build_queries
 logger = logging.getLogger(__name__)
 
 
+class SchemaValidationError(ValueError):
+    """Raised when an ingested raw table does not match required source columns."""
+
+
+REQUIRED_COLUMNS: dict[str, tuple[str, ...]] = {
+    "br_bd_diretorios_brasil__municipio": (
+        "id_municipio",
+        "id_municipio_tse",
+        "nome",
+        "sigla_uf",
+        "nome_uf",
+        "nome_regiao",
+        "nome_regiao_imediata",
+        "nome_regiao_intermediaria",
+        "capital_uf",
+    ),
+    "br_ibge_pib__municipio": (
+        "id_municipio",
+        "ano",
+        "pib",
+        "impostos_liquidos",
+        "va",
+        "va_agropecuaria",
+        "va_industria",
+        "va_servicos",
+        "va_adespss",
+    ),
+    "br_tse_eleicoes__candidatos": (
+        "ano",
+        "sigla_uf",
+        "id_municipio",
+        "sequencial_candidato",
+        "numero_candidato",
+        "nome_urna",
+        "cargo",
+        "sigla_partido",
+        "genero",
+        "raca",
+        "instrucao",
+        "idade",
+        "situacao",
+    ),
+    "br_tse_eleicoes__resultados_candidato_municipio": (
+        "ano",
+        "turno",
+        "sigla_uf",
+        "id_municipio",
+        "id_municipio_tse",
+        "cargo",
+        "sigla_partido",
+        "sequencial_candidato",
+        "votos",
+        "resultado",
+    ),
+}
+
+
 def _extract_from_sample(config: PipelineConfig) -> dict[str, Path]:
     """Copy versioned sample Parquet files into data/raw."""
     config.raw_dir.mkdir(parents=True, exist_ok=True)
@@ -84,6 +141,17 @@ def load_raw_to_duckdb(raw_files: dict[str, Path], duckdb_path: Path) -> dict[st
                 f"CREATE OR REPLACE TABLE raw.{table_name} AS "
                 f"SELECT * FROM read_parquet('{resolved}')"
             )
+            expected_cols = REQUIRED_COLUMNS.get(table_name)
+            if expected_cols:
+                actual_cols = {
+                    row[0]
+                    for row in con.execute(f"DESCRIBE raw.{table_name}").fetchall()
+                }
+                missing = [col for col in expected_cols if col not in actual_cols]
+                if missing:
+                    raise SchemaValidationError(
+                        f"raw.{table_name} is missing required columns: {missing}"
+                    )
             count = con.execute(f"SELECT COUNT(*) FROM raw.{table_name}").fetchone()[0]
             row_counts[table_name] = int(count)
             logger.info("Loaded raw.%s (%d rows) into %s", table_name, count, duckdb_path)
