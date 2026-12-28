@@ -1,0 +1,44 @@
+version: 2
+
+sources:
+  - name: base_dos_dados_raw
+    description: >
+      Raw tables extracted from Base dos Dados public BigQuery datasets (or the
+      offline Parquet sample) and loaded into the local DuckDB `raw` schema.
+    schema: raw
+    tables:
+      - name: br_bd_diretorios_brasil__municipio
+        description: Brazilian municipality directory from basedosdados.br_bd_diretorios_brasil.municipio.
+        columns:
+          - name: id_municipio
+            data_tests:
+              - unique
+              - not_null
+      - name: br_ibge_pib__municipio
+        description: Municipal GDP and sectoral gross value added from basedosdados.br_ibge_pib.municipio.
+        columns:
+          - name: id_municipio
+            data_tests:
+              - not_null
+          - name: ano
+            data_tests:
+              - not_null
+          - name: pib
+            data_tests:
+              - not_null
+      - name: br_tse_eleicoes__candidatos
+        description: Candidate demographic and party records from basedosdados.br_tse_eleicoes.candidatos.
+        columns:
+          - name: sequencial_candidato
+            data_tests:
+              - unique
+              - not_null
+      - name: br_tse_eleicoes__resultados_candidato_municipio
+        description: Municipal vote counts and outcomes from basedosdados.br_tse_eleicoes.resultados_candidato_municipio.
+        columns:
+          - name: sequencial_candidato
+            data_tests:
+              - not_null
+          - name: votos
+            data_tests:
+              - not_null

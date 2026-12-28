@@ -1,0 +1,21 @@
+version: 2
+
+seeds:
+  - name: rj_regioes_governo
+    description: >
+      Reference mapping of Rio de Janeiro municipalities to state planning regions
+      (Regioes de Governo) and Metropolitan Region membership.
+    columns:
+      - name: id_municipio
+        description: 7-digit IBGE municipality code.
+        data_tests:
+          - unique
+          - not_null
+      - name: regiao_governo
+        description: Rio de Janeiro state planning region name.
+        data_tests:
+          - not_null
+      - name: is_regiao_metropolitana
+        description: Flag indicating whether the municipality belongs to the Rio de Janeiro Metropolitan Region.
+        data_tests:
+          - not_null

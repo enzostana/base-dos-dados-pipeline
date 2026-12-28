@@ -1,0 +1,16 @@
+# Example dbt profile for running transformations directly on Google BigQuery.
+# Copy to ~/.dbt/profiles.yml and configure environment variables before using.
+# Never commit real GCP project IDs or credential files to version control.
+
+base_dos_dados_pipeline:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('BD_BILLING_PROJECT_ID') }}"
+      dataset: elections_gdp_dev
+      location: US
+      threads: 4
+      timeout_seconds: 300
+      priority: interactive

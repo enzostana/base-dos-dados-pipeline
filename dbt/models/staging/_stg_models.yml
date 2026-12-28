@@ -1,0 +1,116 @@
+version: 2
+
+models:
+  - name: stg_bd_municipios
+    description: Standardized Brazilian municipality directory filtered to the target state.
+    columns:
+      - name: id_municipio
+        description: 7-digit IBGE municipality code (primary key).
+        data_tests:
+          - unique
+          - not_null
+      - name: nome_municipio
+        description: Official municipality name.
+        data_tests:
+          - not_null
+      - name: sigla_uf
+        description: 2-letter Brazilian state abbreviation.
+        data_tests:
+          - not_null
+
+  - name: stg_ibge_pib
+    description: Annual municipal GDP and sectoral gross value added from IBGE.
+    columns:
+      - name: pib_municipio_ano_key
+        description: Surrogate primary key combining id_municipio and ano_pib.
+        data_tests:
+          - unique
+          - not_null
+      - name: id_municipio
+        description: 7-digit IBGE municipality code.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_bd_municipios')
+                field: id_municipio
+      - name: ano_pib
+        description: GDP reference year.
+        data_tests:
+          - not_null
+      - name: pib_brl
+        description: Current-price municipal GDP in BRL.
+        data_tests:
+          - not_null
+
+  - name: stg_tse_candidatos
+    description: Standardized candidate registry from TSE municipal elections.
+    columns:
+      - name: candidato_key
+        description: Surrogate primary key combining ano_eleicao and sequencial_candidato.
+        data_tests:
+          - unique
+          - not_null
+      - name: sequencial_candidato
+        description: TSE candidate sequential identifier within the election year.
+        data_tests:
+          - unique
+          - not_null
+      - name: id_municipio
+        description: 7-digit IBGE municipality code of the race.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_bd_municipios')
+                field: id_municipio
+      - name: cargo
+        description: Office contested (prefeito or vereador).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['prefeito', 'vereador']
+      - name: genero
+        description: Self-declared candidate gender.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['feminino', 'masculino']
+
+  - name: stg_tse_resultados_municipio
+    description: Municipal vote counts and outcomes per candidate and election round.
+    columns:
+      - name: resultado_key
+        description: Surrogate primary key combining ano_eleicao, turno, id_municipio, and sequencial_candidato.
+        data_tests:
+          - unique
+          - not_null
+      - name: id_municipio
+        description: 7-digit IBGE municipality code.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_bd_municipios')
+                field: id_municipio
+      - name: sequencial_candidato
+        description: TSE candidate sequential identifier.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_tse_candidatos')
+                field: sequencial_candidato
+      - name: turno
+        description: Election round (1 or 2).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2]
+      - name: votos
+        description: Nominal votes received by the candidate in the municipality and round.
+        data_tests:
+          - not_null
