@@ -1,4 +1,13 @@
-# Example dbt profile for running transformations directly on Google BigQuery.
+# Reference dbt profile for running transformations directly on Google BigQuery.
+# Note: in this repository, `PIPELINE_MODE=bigquery` extracts Base dos Dados tables
+# from BigQuery into local DuckDB (`dbt/profiles.yml`). Use this template only if
+# you materialize the four `raw.br_*` source tables in your own BigQuery project
+# (or override `_sources.yml` to point directly at BigQuery datasets).
+#
+# `generate_schema_name` prefixes custom schemas with `dataset` on non-DuckDB targets
+# (e.g., `elections_gdp_dev_staging`, `elections_gdp_dev_marts`) so environments do
+# not collide inside the same GCP project.
+#
 # Copy to ~/.dbt/profiles.yml and configure environment variables before using.
 # Never commit real GCP project IDs or credential files to version control.
 

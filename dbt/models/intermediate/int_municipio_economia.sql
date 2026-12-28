@@ -80,14 +80,15 @@ latest_pib as (
             ) * 100.0,
             2
         ) as pct_va_adespss,
-        ntile(4) over (order by p.pib_brl asc) as quartil_pib
+        ntile(4) over (order by p.pib_brl asc, p.id_municipio asc) as quartil_pib
     from pib_series as p
     inner join max_ano as ma
         on p.ano_pib = ma.ano_pib_max_global
 ),
 
--- Note: rj_regioes_governo only covers RJ municipalities. For other states (TARGET_UF != RJ),
--- regiao_governo falls back to IBGE nome_regiao_intermediaria and is_regiao_metropolitana defaults to false.
+-- Note: rj_regioes_governo covers all 92 RJ municipalities (CEPERJ + LC 184/2018). For other states
+-- (TARGET_UF != RJ), regiao_governo falls back to IBGE nome_regiao_intermediaria and
+-- is_regiao_metropolitana defaults to false.
 joined as (
     select
         m.id_municipio,

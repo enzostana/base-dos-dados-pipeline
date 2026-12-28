@@ -14,7 +14,11 @@ cleaned as (
         trim(cast(nome_urna as {{ dbt.type_string() }})) as nome_urna,
         lower(trim(cast(cargo as {{ dbt.type_string() }}))) as cargo,
         upper(trim(cast(sigla_partido as {{ dbt.type_string() }}))) as sigla_partido,
-        lower(trim(cast(genero as {{ dbt.type_string() }}))) as genero,
+        case
+            when lower(trim(cast(genero as {{ dbt.type_string() }}))) in ('feminino', 'masculino')
+                then lower(trim(cast(genero as {{ dbt.type_string() }})))
+            else 'nao_informado'
+        end as genero,
         lower(trim(cast(raca as {{ dbt.type_string() }}))) as raca,
         lower(trim(cast(instrucao as {{ dbt.type_string() }}))) as instrucao,
         cast(idade as {{ dbt.type_int() }}) as idade,

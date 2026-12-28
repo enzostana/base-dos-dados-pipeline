@@ -46,7 +46,13 @@ agg as (
         round(
             (
                 cast(sum(case when c.genero = 'feminino' then 1 else 0 end) as {{ dbt.type_float() }})
-                / nullif(cast(count(*) as {{ dbt.type_float() }}), 0)
+                / nullif(
+                    cast(
+                        sum(case when c.genero in ('feminino', 'masculino') then 1 else 0 end)
+                        as {{ dbt.type_float() }}
+                    ),
+                    0
+                )
             ) * 100.0,
             2
         ) as pct_mulheres_candidatas,
@@ -57,7 +63,14 @@ agg as (
                     as {{ dbt.type_float() }}
                 )
                 / nullif(
-                    cast(sum(case when c.foi_eleito then 1 else 0 end) as {{ dbt.type_float() }}),
+                    cast(
+                        sum(
+                            case
+                                when c.foi_eleito and c.genero in ('feminino', 'masculino') then 1
+                                else 0
+                            end
+                        ) as {{ dbt.type_float() }}
+                    ),
                     0
                 )
             ) * 100.0,
@@ -69,7 +82,25 @@ agg as (
                     sum(case when c.raca in ('preta', 'parda') then 1 else 0 end)
                     as {{ dbt.type_float() }}
                 )
-                / nullif(cast(count(*) as {{ dbt.type_float() }}), 0)
+                / nullif(
+                    cast(
+                        sum(
+                            case
+                                when c.raca is not null
+                                 and c.raca not in (
+                                    'nao informado',
+                                    'não informado',
+                                    'nao divulgavel',
+                                    'não divulgável',
+                                    'sem informacao',
+                                    'sem informação'
+                                 ) then 1
+                                else 0
+                            end
+                        ) as {{ dbt.type_float() }}
+                    ),
+                    0
+                )
             ) * 100.0,
             2
         ) as pct_negros_candidatos,
@@ -80,7 +111,23 @@ agg as (
                     as {{ dbt.type_float() }}
                 )
                 / nullif(
-                    cast(sum(case when c.foi_eleito then 1 else 0 end) as {{ dbt.type_float() }}),
+                    cast(
+                        sum(
+                            case
+                                when c.foi_eleito
+                                 and c.raca is not null
+                                 and c.raca not in (
+                                    'nao informado',
+                                    'não informado',
+                                    'nao divulgavel',
+                                    'não divulgável',
+                                    'sem informacao',
+                                    'sem informação'
+                                 ) then 1
+                                else 0
+                            end
+                        ) as {{ dbt.type_float() }}
+                    ),
                     0
                 )
             ) * 100.0,
@@ -92,7 +139,25 @@ agg as (
                     sum(case when c.instrucao = 'ensino superior completo' then 1 else 0 end)
                     as {{ dbt.type_float() }}
                 )
-                / nullif(cast(count(*) as {{ dbt.type_float() }}), 0)
+                / nullif(
+                    cast(
+                        sum(
+                            case
+                                when c.instrucao is not null
+                                 and c.instrucao not in (
+                                    'nao informado',
+                                    'não informado',
+                                    'nao divulgavel',
+                                    'não divulgável',
+                                    'sem informacao',
+                                    'sem informação'
+                                 ) then 1
+                                else 0
+                            end
+                        ) as {{ dbt.type_float() }}
+                    ),
+                    0
+                )
             ) * 100.0,
             2
         ) as pct_superior_candidatos,
@@ -104,7 +169,23 @@ agg as (
                     ) as {{ dbt.type_float() }}
                 )
                 / nullif(
-                    cast(sum(case when c.foi_eleito then 1 else 0 end) as {{ dbt.type_float() }}),
+                    cast(
+                        sum(
+                            case
+                                when c.foi_eleito
+                                 and c.instrucao is not null
+                                 and c.instrucao not in (
+                                    'nao informado',
+                                    'não informado',
+                                    'nao divulgavel',
+                                    'não divulgável',
+                                    'sem informacao',
+                                    'sem informação'
+                                 ) then 1
+                                else 0
+                            end
+                        ) as {{ dbt.type_float() }}
+                    ),
                     0
                 )
             ) * 100.0,
@@ -119,4 +200,3 @@ agg as (
 )
 
 select * from agg
-order by pib_brl desc, cargo asc

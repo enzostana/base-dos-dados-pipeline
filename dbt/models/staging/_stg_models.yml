@@ -72,12 +72,12 @@ models:
               arguments:
                 values: ['prefeito', 'vereador']
       - name: genero
-        description: Self-declared candidate gender.
+        description: Self-declared candidate gender (normalized to nao_informado when missing/undisclosed in TSE).
         data_tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['feminino', 'masculino']
+                values: ['feminino', 'masculino', 'nao_informado']
 
   - name: stg_tse_resultados_municipio
     description: Municipal vote counts and outcomes per candidate and election round.

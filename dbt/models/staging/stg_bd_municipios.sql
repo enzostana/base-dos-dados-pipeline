@@ -12,7 +12,7 @@ cleaned as (
         trim(cast(nome_regiao as {{ dbt.type_string() }})) as nome_regiao,
         trim(cast(nome_regiao_imediata as {{ dbt.type_string() }})) as nome_regiao_imediata,
         trim(cast(nome_regiao_intermediaria as {{ dbt.type_string() }})) as nome_regiao_intermediaria,
-        cast(capital_uf as {{ dbt.type_int() }}) = 1 as is_capital_uf
+        coalesce(cast(capital_uf as {{ dbt.type_int() }}) = 1, false) as is_capital_uf
     from source
     where id_municipio is not null
 )
