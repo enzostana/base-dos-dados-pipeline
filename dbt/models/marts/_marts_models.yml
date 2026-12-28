@@ -1,0 +1,96 @@
+version: 2
+
+models:
+  - name: mart_eleicao_pib_municipio
+    description: >
+      Primary analytical mart at the municipality grain (1 row per municipality),
+      combining 2024 municipal election outcomes and electoral competitiveness with
+      latest IBGE municipal GDP and sectoral structure.
+    columns:
+      - name: id_municipio
+        description: 7-digit IBGE municipality code (primary key).
+        data_tests:
+          - unique
+          - not_null
+      - name: nome_municipio
+        description: Official municipality name.
+        data_tests:
+          - not_null
+      - name: pib_brl
+        description: Latest available municipal GDP in current BRL.
+        data_tests:
+          - not_null
+      - name: partido_prefeito_eleito
+        description: Political party of the elected mayor in 2024.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('mart_partidos_desempenho_rj')
+                field: sigla_partido
+      - name: nep_prefeito_t1
+        description: First-round mayoral Effective Number of Candidates (Laakso-Taagepera index).
+        data_tests:
+          - not_null
+      - name: faixa_pib
+        description: Municipal GDP quartile label.
+        data_tests:
+          - not_null
+
+  - name: mart_partidos_desempenho_rj
+    description: >
+      Party-level electoral and economic footprint across Rio de Janeiro municipalities
+      in 2024, aggregating mayoralties won, council seats won, vote totals, and
+      municipal GDP governed by elected mayors.
+    columns:
+      - name: sigla_partido
+        description: Brazilian political party abbreviation (primary key).
+        data_tests:
+          - unique
+          - not_null
+      - name: qtd_prefeituras_conquistadas
+        description: Number of mayoralties won in 2024.
+        data_tests:
+          - not_null
+      - name: pib_governado_brl
+        description: Sum of latest municipal GDP across municipalities where the party won the mayoralty.
+        data_tests:
+          - not_null
+      - name: qtd_vereadores_eleitos
+        description: Total city council seats won by the party.
+        data_tests:
+          - not_null
+
+  - name: mart_representatividade_municipal
+    description: >
+      Municipal representation mart comparing candidate pools against elected officials
+      by gender, race, education, and age across GDP tiers and offices.
+    columns:
+      - name: representatividade_key
+        description: Surrogate primary key (ano_eleicao-id_municipio-cargo).
+        data_tests:
+          - unique
+          - not_null
+      - name: id_municipio
+        description: 7-digit IBGE municipality code.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('mart_eleicao_pib_municipio')
+                field: id_municipio
+      - name: cargo
+        description: Office contested (prefeito or vereador).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['prefeito', 'vereador']
+      - name: pct_mulheres_candidatas
+        description: Share of female candidates (%).
+        data_tests:
+          - not_null
+      - name: pct_mulheres_eleitas
+        description: Share of female elected officials (%).
+        data_tests:
+          - not_null

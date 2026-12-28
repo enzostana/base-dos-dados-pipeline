@@ -1,0 +1,8 @@
+base_dos_dados_pipeline:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', '../data/processed/elections_gdp.duckdb') }}"
+      schema: main
+      threads: 4
