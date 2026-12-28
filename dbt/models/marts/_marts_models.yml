@@ -59,7 +59,10 @@ models:
     description: >
       State-agnostic party-level electoral and economic footprint across all loaded
       municipalities, aggregating mayoralties won, council seats won, nominal vote totals,
-      and municipal GDP governed by elected mayors.
+      and municipal GDP governed by elected mayors. Note: pct_pib_governado uses total
+      loaded municipal GDP as its denominator, including municipalities with pending
+      (sub judice) mayoral outcomes; party shares therefore sum to < 100% when any
+      municipality has is_resultado_prefeito_pendente = true.
     columns:
       - name: sigla_partido
         description: Brazilian political party abbreviation (primary key).
@@ -85,8 +88,10 @@ models:
 
   - name: mart_representatividade_municipal
     description: >
-      Municipal representation mart comparing candidate pools against elected officials
-      by gender, race, education, and age across GDP tiers and offices.
+      Municipal representation mart comparing candidate pools (candidates present in
+      resultados_candidato_municipio) against elected officials by gender, race, education,
+      and age across GDP tiers and offices. Demographic percentages exclude missing or
+      undisclosed responses from the denominator.
       Note: pct_mulheres_candidatas is a municipal aggregate across all parties; Brazil's
       statutory 30% gender quota (Lei 9.504/1997, art. 10, par. 3) is enforced per party
       or federation slate, not at the municipal aggregate level.
@@ -112,7 +117,7 @@ models:
               arguments:
                 values: ['prefeito', 'vereador']
       - name: pct_mulheres_candidatas
-        description: Municipal aggregate share of female candidates across all slates (%).
+        description: Municipal aggregate share of female candidates across all slates (%, excluding nao_informado).
         data_tests:
           - not_null
       - name: pct_mulheres_eleitas

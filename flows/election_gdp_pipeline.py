@@ -167,11 +167,21 @@ def dbt_build_task(dbt_dir: Path, duckdb_path: Path) -> str:
         capture_output=True,
         text=True,
         check=False,
+        timeout=600,
     )
     if completed.returncode != 0:
         logger.error("dbt build stdout:\n%s", completed.stdout)
         logger.error("dbt build stderr:\n%s", completed.stderr)
         raise RuntimeError(f"dbt build failed with exit code {completed.returncode}")
+
+    for raw_line in completed.stdout.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if "WARN" in line and not line.startswith("Done."):
+            logger.warning("dbt warning: %s", line)
+        elif line.startswith("Done."):
+            logger.info("dbt build summary: %s", line)
 
     logger.info("dbt build completed successfully.")
     return completed.stdout

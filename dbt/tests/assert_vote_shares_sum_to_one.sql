@@ -15,4 +15,5 @@ with sums as (
 
 select *
 from sums
-where abs(soma_pct_votos_nominais - 1.0) > 0.0001
+where soma_pct_votos_nominais is null
+   or abs(soma_pct_votos_nominais - 1.0) > 0.0001

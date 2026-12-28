@@ -1,25 +1,93 @@
 id_municipio,regiao_governo,is_regiao_metropolitana
-3304557,Metropolitana,true
-3302700,Metropolitana,true
-3303302,Metropolitana,true
-3301702,Metropolitana,true
-3301009,Norte Fluminense,false
-3302403,Norte Fluminense,false
-3304904,Metropolitana,true
-3303500,Metropolitana,true
-3306305,Medio Paraiba,false
-3303906,Serrana,false
 3300100,Costa Verde,false
-3300704,Baixadas Litoraneas,false
-3304201,Medio Paraiba,false
-3302007,Metropolitana,true
-3303401,Serrana,false
-3305802,Serrana,false
+3300159,Noroeste Fluminense,false
+3300209,Baixadas Litoraneas,false
+3300225,Centro-Sul Fluminense,false
+3300233,Baixadas Litoraneas,false
+3300258,Baixadas Litoraneas,false
+3300308,Medio Paraiba,false
 3300407,Medio Paraiba,false
-3305505,Baixadas Litoraneas,false
+3300456,Metropolitana,true
+3300506,Serrana,false
+3300605,Noroeste Fluminense,false
+3300704,Baixadas Litoraneas,false
+3300803,Metropolitana,true
+3300902,Noroeste Fluminense,false
+3300936,Norte Fluminense,false
+3300951,Centro-Sul Fluminense,false
+3301009,Norte Fluminense,false
+3301108,Serrana,false
+3301157,Norte Fluminense,false
+3301207,Serrana,false
+3301306,Baixadas Litoraneas,false
+3301405,Norte Fluminense,false
+3301504,Serrana,false
+3301603,Serrana,false
+3301702,Metropolitana,true
+3301801,Centro-Sul Fluminense,false
+3301850,Metropolitana,true
+3301876,Baixadas Litoraneas,false
+3301900,Metropolitana,true
+3302007,Metropolitana,true
+3302056,Noroeste Fluminense,false
+3302106,Noroeste Fluminense,false
 3302205,Noroeste Fluminense,false
+3302254,Medio Paraiba,false
+3302270,Metropolitana,true
+3302304,Noroeste Fluminense,false
+3302403,Norte Fluminense,false
+3302452,Serrana,false
+3302502,Metropolitana,true
+3302601,Costa Verde,false
+3302700,Metropolitana,true
+3302809,Centro-Sul Fluminense,false
+3302858,Metropolitana,true
+3302908,Centro-Sul Fluminense,false
+3303005,Noroeste Fluminense,false
+3303104,Noroeste Fluminense,false
+3303203,Metropolitana,true
+3303302,Metropolitana,true
+3303401,Serrana,false
+3303500,Metropolitana,true
+3303609,Metropolitana,true
+3303708,Centro-Sul Fluminense,false
+3303807,Costa Verde,false
+3303856,Centro-Sul Fluminense,false
+3303906,Metropolitana,true
+3303955,Medio Paraiba,false
+3304003,Medio Paraiba,false
+3304102,Noroeste Fluminense,false
+3304110,Medio Paraiba,false
+3304128,Medio Paraiba,false
+3304144,Metropolitana,true
+3304151,Norte Fluminense,false
+3304201,Medio Paraiba,false
+3304300,Metropolitana,true
+3304409,Medio Paraiba,false
+3304508,Medio Paraiba,false
+3304524,Baixadas Litoraneas,false
+3304557,Metropolitana,true
+3304607,Serrana,false
+3304706,Noroeste Fluminense,false
+3304755,Norte Fluminense,false
+3304805,Norte Fluminense,false
+3304904,Metropolitana,true
+3305000,Norte Fluminense,false
+3305109,Metropolitana,true
+3305133,Noroeste Fluminense,false
+3305158,Serrana,false
+3305208,Baixadas Litoraneas,false
+3305307,Serrana,false
+3305406,Centro-Sul Fluminense,false
+3305505,Baixadas Litoraneas,false
+3305554,Metropolitana,true
+3305604,Baixadas Litoraneas,false
+3305703,Serrana,false
+3305752,Metropolitana,true
+3305802,Serrana,false
+3305901,Serrana,false
 3306008,Centro-Sul Fluminense,false
 3306107,Medio Paraiba,false
-3303807,Costa Verde,false
-3301603,Serrana,false
 3306156,Noroeste Fluminense,false
+3306206,Centro-Sul Fluminense,false
+3306305,Medio Paraiba,false

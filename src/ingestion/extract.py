@@ -128,33 +128,93 @@ def _extract_from_bigquery(config: PipelineConfig) -> dict[str, Path]:
     return outputs
 
 
-def load_raw_to_duckdb(raw_files: dict[str, Path], duckdb_path: Path) -> dict[str, int]:
-    """Load extracted Parquet files into the `raw` schema in DuckDB."""
+def _validate_parquet_schema(
+    con: duckdb.DuckDBPyConnection,
+    table_name: str,
+    parquet_path: Path,
+) -> None:
+    """Verify required columns exist in a Parquet file before replacing raw tables."""
+    expected_cols = REQUIRED_COLUMNS.get(table_name)
+    if not expected_cols:
+        return
+    resolved = parquet_path.resolve().as_posix()
+    actual_cols = {
+        row[0]
+        for row in con.execute(
+            "DESCRIBE SELECT * FROM read_parquet(?)",
+            [resolved],
+        ).fetchall()
+    }
+    missing = [col for col in expected_cols if col not in actual_cols]
+    if missing:
+        raise SchemaValidationError(
+            f"raw.{table_name} is missing required columns: {missing}"
+        )
+
+
+def _write_ingestion_metadata(
+    con: duckdb.DuckDBPyConnection,
+    config: PipelineConfig,
+) -> None:
+    """Persist ingestion provenance in DuckDB so reporting reflects actual loaded data."""
+    con.execute(
+        """
+        CREATE OR REPLACE TABLE raw._pipeline_metadata (
+            mode VARCHAR,
+            target_uf VARCHAR,
+            election_year INTEGER,
+            pib_start_year INTEGER,
+            pib_end_year INTEGER,
+            ingested_at_utc TIMESTAMP
+        )
+        """
+    )
+    con.execute(
+        """
+        INSERT INTO raw._pipeline_metadata
+        VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        """,
+        [
+            config.mode,
+            config.target_uf,
+            config.election_year,
+            config.pib_start_year,
+            config.pib_end_year,
+        ],
+    )
+
+
+def load_raw_to_duckdb(
+    raw_files: dict[str, Path],
+    duckdb_path: Path,
+    config: PipelineConfig | None = None,
+) -> dict[str, int]:
+    """Validate and load extracted Parquet files into the `raw` schema in DuckDB."""
+    unknown_tables = [t for t in raw_files if t not in REQUIRED_COLUMNS]
+    if unknown_tables:
+        raise ValueError(f"Unsupported raw table names: {unknown_tables}")
+
     duckdb_path.parent.mkdir(parents=True, exist_ok=True)
     row_counts: dict[str, int] = {}
 
     with duckdb.connect(str(duckdb_path)) as con:
+        # Validate every Parquet schema before mutating any raw table in DuckDB.
+        for table_name, parquet_path in raw_files.items():
+            _validate_parquet_schema(con, table_name, parquet_path)
+
         con.execute("CREATE SCHEMA IF NOT EXISTS raw")
         for table_name, parquet_path in raw_files.items():
             resolved = parquet_path.resolve().as_posix()
             con.execute(
-                f"CREATE OR REPLACE TABLE raw.{table_name} AS "
-                f"SELECT * FROM read_parquet('{resolved}')"
+                f'CREATE OR REPLACE TABLE raw."{table_name}" AS SELECT * FROM read_parquet(?)',
+                [resolved],
             )
-            expected_cols = REQUIRED_COLUMNS.get(table_name)
-            if expected_cols:
-                actual_cols = {
-                    row[0]
-                    for row in con.execute(f"DESCRIBE raw.{table_name}").fetchall()
-                }
-                missing = [col for col in expected_cols if col not in actual_cols]
-                if missing:
-                    raise SchemaValidationError(
-                        f"raw.{table_name} is missing required columns: {missing}"
-                    )
-            count = con.execute(f"SELECT COUNT(*) FROM raw.{table_name}").fetchone()[0]
+            count = con.execute(f'SELECT COUNT(*) FROM raw."{table_name}"').fetchone()[0]
             row_counts[table_name] = int(count)
             logger.info("Loaded raw.%s (%d rows) into %s", table_name, count, duckdb_path)
+
+        if config is not None:
+            _write_ingestion_metadata(con, config)
 
     return row_counts
 
@@ -168,11 +228,17 @@ def run_ingestion(
     logger.info("Starting ingestion in mode=%s (UF=%s)", cfg.mode, cfg.target_uf)
 
     if cfg.mode == "sample":
+        if cfg.target_uf != "RJ":
+            logger.warning(
+                "Offline sample only covers RJ municipalities; "
+                "ignoring TARGET_UF=%s in sample mode.",
+                cfg.target_uf,
+            )
         raw_files = _extract_from_sample(cfg)
     else:
         raw_files = _extract_from_bigquery(cfg)
 
-    return load_raw_to_duckdb(raw_files, cfg.duckdb_path)
+    return load_raw_to_duckdb(raw_files, cfg.duckdb_path, config=cfg)
 
 
 def main() -> None:

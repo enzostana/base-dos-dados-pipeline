@@ -6,9 +6,9 @@ models:
       Municipal GDP for the single global maximum reference year joined with the
       Brazilian municipality directory and the RJ planning regions seed, including
       YoY growth, sectoral GVA shares, GDP quartiles, and economic profile classification.
-      Note: rj_regioes_governo only covers RJ municipalities; for other states,
-      regiao_governo falls back to nome_regiao_intermediaria and is_regiao_metropolitana
-      defaults to false.
+      Note: rj_regioes_governo covers all 92 RJ municipalities (CEPERJ + LC 184/2018);
+      for other states, regiao_governo falls back to nome_regiao_intermediaria and
+      is_regiao_metropolitana defaults to false.
     columns:
       - name: id_municipio
         description: 7-digit IBGE municipality code (primary key).

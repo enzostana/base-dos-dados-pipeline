@@ -88,4 +88,3 @@ final as (
 )
 
 select * from final
-order by qtd_prefeituras_conquistadas desc, pib_governado_brl desc, qtd_vereadores_eleitos desc

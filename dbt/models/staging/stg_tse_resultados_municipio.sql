@@ -16,13 +16,16 @@ cleaned as (
         lower(trim(cast(cargo as {{ dbt.type_string() }}))) as cargo,
         upper(trim(cast(sigla_partido as {{ dbt.type_string() }}))) as sigla_partido,
         cast(sequencial_candidato as {{ dbt.type_string() }}) as sequencial_candidato,
-        cast(votos as {{ dbt.type_bigint() }}) as votos,
+        coalesce(cast(votos as {{ dbt.type_bigint() }}), 0) as votos,
         lower(trim(cast(resultado as {{ dbt.type_string() }}))) as resultado,
-        lower(trim(cast(resultado as {{ dbt.type_string() }}))) in (
-            'eleito',
-            'eleito por qp',
-            'eleito por media',
-            'eleito por média'
+        coalesce(
+            lower(trim(cast(resultado as {{ dbt.type_string() }}))) in (
+                'eleito',
+                'eleito por qp',
+                'eleito por media',
+                'eleito por média'
+            ),
+            false
         ) as is_eleito
     from source
     where sequencial_candidato is not null
