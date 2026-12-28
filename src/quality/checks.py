@@ -7,6 +7,11 @@ from pathlib import Path
 
 import duckdb
 
+SAMPLE_MIN_MUNICIPALITIES = 24
+UF_MIN_MUNICIPALITIES: dict[str, int] = {
+    "RJ": 92,
+}
+
 
 class DataQualityError(RuntimeError):
     """Raised when a table fails row-count or non-null quality checks."""
@@ -28,63 +33,106 @@ class TableCheckResult:
     passed: bool
 
 
-RAW_EXPECTATIONS: tuple[TableExpectation, ...] = (
-    TableExpectation(
-        schema="raw",
-        table="br_bd_diretorios_brasil__municipio",
-        min_rows=1,
-        non_null_columns=("id_municipio", "nome", "sigla_uf"),
-    ),
-    TableExpectation(
-        schema="raw",
-        table="br_ibge_pib__municipio",
-        min_rows=1,
-        non_null_columns=("id_municipio", "ano", "pib", "va", "impostos_liquidos"),
-    ),
-    TableExpectation(
-        schema="raw",
-        table="br_tse_eleicoes__candidatos",
-        min_rows=1,
-        non_null_columns=("ano", "id_municipio", "sequencial_candidato", "cargo", "sigla_partido"),
-    ),
-    TableExpectation(
-        schema="raw",
-        table="br_tse_eleicoes__resultados_candidato_municipio",
-        min_rows=1,
-        non_null_columns=("ano", "turno", "id_municipio", "sequencial_candidato", "votos"),
-    ),
-)
+def get_expected_municipalities(mode: str = "sample", target_uf: str = "RJ") -> int:
+    """Return realistic minimum municipality count for the execution mode and target UF."""
+    mode_clean = mode.strip().lower()
+    uf_clean = target_uf.strip().upper()
+    if mode_clean == "sample":
+        return SAMPLE_MIN_MUNICIPALITIES
+    if mode_clean == "bigquery":
+        return UF_MIN_MUNICIPALITIES.get(uf_clean, 1)
+    raise ValueError(f"Unsupported PIPELINE_MODE={mode!r}. Use 'sample' or 'bigquery'.")
 
-MART_EXPECTATIONS: tuple[TableExpectation, ...] = (
-    TableExpectation(
-        schema="marts",
-        table="mart_eleicao_pib_municipio",
-        min_rows=1,
-        non_null_columns=(
-            "id_municipio",
-            "nome_municipio",
-            "pib_brl",
-            "partido_prefeito_eleito",
-            "nep_prefeito_t1",
+
+def build_raw_expectations(
+    mode: str = "sample",
+    target_uf: str = "RJ",
+) -> tuple[TableExpectation, ...]:
+    """Build raw-layer quality expectations with realistic min_rows for the active mode."""
+    min_munis = get_expected_municipalities(mode=mode, target_uf=target_uf)
+    return (
+        TableExpectation(
+            schema="raw",
+            table="br_bd_diretorios_brasil__municipio",
+            min_rows=min_munis,
+            non_null_columns=("id_municipio", "nome", "sigla_uf"),
         ),
-    ),
-    TableExpectation(
-        schema="marts",
-        table="mart_partidos_desempenho_rj",
-        min_rows=1,
-        non_null_columns=("sigla_partido", "qtd_prefeituras_conquistadas", "pib_governado_brl"),
-    ),
-    TableExpectation(
-        schema="marts",
-        table="mart_representatividade_municipal",
-        min_rows=1,
-        non_null_columns=(
-            "representatividade_key",
-            "id_municipio",
-            "cargo",
-            "pct_mulheres_candidatas",
+        TableExpectation(
+            schema="raw",
+            table="br_ibge_pib__municipio",
+            min_rows=min_munis,
+            non_null_columns=("id_municipio", "ano", "pib", "va", "impostos_liquidos"),
         ),
-    ),
+        TableExpectation(
+            schema="raw",
+            table="br_tse_eleicoes__candidatos",
+            min_rows=min_munis * 2,
+            non_null_columns=(
+                "ano",
+                "id_municipio",
+                "sequencial_candidato",
+                "cargo",
+                "sigla_partido",
+            ),
+        ),
+        TableExpectation(
+            schema="raw",
+            table="br_tse_eleicoes__resultados_candidato_municipio",
+            min_rows=min_munis * 2,
+            non_null_columns=("ano", "turno", "id_municipio", "sequencial_candidato", "votos"),
+        ),
+    )
+
+
+def build_mart_expectations(
+    mode: str = "sample",
+    target_uf: str = "RJ",
+) -> tuple[TableExpectation, ...]:
+    """Build mart-layer quality expectations with realistic min_rows for the active mode."""
+    min_munis = get_expected_municipalities(mode=mode, target_uf=target_uf)
+    min_parties = 5 if min_munis >= SAMPLE_MIN_MUNICIPALITIES else 1
+    return (
+        TableExpectation(
+            schema="marts",
+            table="mart_eleicao_pib_municipio",
+            min_rows=min_munis,
+            non_null_columns=(
+                "id_municipio",
+                "nome_municipio",
+                "nome_uf",
+                "pib_brl",
+                "is_resultado_prefeito_pendente",
+            ),
+        ),
+        TableExpectation(
+            schema="marts",
+            table="mart_partidos_desempenho",
+            min_rows=min_parties,
+            non_null_columns=(
+                "sigla_partido",
+                "qtd_prefeituras_conquistadas",
+                "pib_governado_brl",
+            ),
+        ),
+        TableExpectation(
+            schema="marts",
+            table="mart_representatividade_municipal",
+            min_rows=min_munis * 2,
+            non_null_columns=(
+                "representatividade_key",
+                "id_municipio",
+                "cargo",
+                "pct_mulheres_candidatas",
+            ),
+        ),
+    )
+
+
+RAW_EXPECTATIONS: tuple[TableExpectation, ...] = build_raw_expectations(
+    mode="sample", target_uf="RJ"
+)
+MART_EXPECTATIONS: tuple[TableExpectation, ...] = build_mart_expectations(
+    mode="sample", target_uf="RJ"
 )
 
 
