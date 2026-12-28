@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from src.config import validate_target_uf
+
 TABLE_NAMES = (
     "br_bd_diretorios_brasil__municipio",
     "br_ibge_pib__municipio",
@@ -17,9 +19,12 @@ def build_queries(
     pib_end_year: int = 2023,
 ) -> dict[str, str]:
     """Return BigQuery SQL statements keyed by local table name."""
-    uf_clean = uf.strip().upper()
-    if len(uf_clean) != 2 or not uf_clean.isalpha():
-        raise ValueError(f"Invalid UF code: {uf!r}")
+    uf_clean = validate_target_uf(uf)
+    if int(pib_start_year) > int(pib_end_year):
+        raise ValueError(
+            f"Invalid GDP year range: pib_start_year ({pib_start_year}) "
+            f"must be <= pib_end_year ({pib_end_year})."
+        )
 
     return {
         "br_bd_diretorios_brasil__municipio": f"""
@@ -72,6 +77,10 @@ def build_queries(
             WHERE ano = {int(election_year)}
               AND sigla_uf = '{uf_clean}'
               AND cargo IN ('prefeito', 'vereador')
+              AND LOWER(TRIM(CAST(tipo_eleicao AS STRING))) IN (
+                  'eleicao ordinaria',
+                  'eleição ordinária'
+              )
         """.strip(),
         "br_tse_eleicoes__resultados_candidato_municipio": f"""
             SELECT
@@ -83,11 +92,15 @@ def build_queries(
                 CAST(cargo AS STRING) AS cargo,
                 CAST(sigla_partido AS STRING) AS sigla_partido,
                 CAST(sequencial_candidato AS STRING) AS sequencial_candidato,
-                CAST(votos AS INT64) AS votos,
+                COALESCE(CAST(votos AS INT64), 0) AS votos,
                 CAST(resultado AS STRING) AS resultado
             FROM `basedosdados.br_tse_eleicoes.resultados_candidato_municipio`
             WHERE ano = {int(election_year)}
               AND sigla_uf = '{uf_clean}'
               AND cargo IN ('prefeito', 'vereador')
+              AND LOWER(TRIM(CAST(tipo_eleicao AS STRING))) IN (
+                  'eleicao ordinaria',
+                  'eleição ordinária'
+              )
         """.strip(),
     }
