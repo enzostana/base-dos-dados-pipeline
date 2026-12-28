@@ -4,15 +4,15 @@ with source as (
 
 cleaned as (
     select
-        cast(id_municipio as varchar) as id_municipio,
-        cast(id_municipio_tse as varchar) as id_municipio_tse,
-        trim(cast(nome as varchar)) as nome_municipio,
-        upper(trim(cast(sigla_uf as varchar))) as sigla_uf,
-        trim(cast(nome_uf as varchar)) as nome_uf,
-        trim(cast(nome_regiao as varchar)) as nome_regiao,
-        trim(cast(nome_regiao_imediata as varchar)) as nome_regiao_imediata,
-        trim(cast(nome_regiao_intermediaria as varchar)) as nome_regiao_intermediaria,
-        cast(capital_uf as integer) = 1 as is_capital_uf
+        cast(id_municipio as {{ dbt.type_string() }}) as id_municipio,
+        cast(id_municipio_tse as {{ dbt.type_string() }}) as id_municipio_tse,
+        trim(cast(nome as {{ dbt.type_string() }})) as nome_municipio,
+        upper(trim(cast(sigla_uf as {{ dbt.type_string() }}))) as sigla_uf,
+        trim(cast(nome_uf as {{ dbt.type_string() }})) as nome_uf,
+        trim(cast(nome_regiao as {{ dbt.type_string() }})) as nome_regiao,
+        trim(cast(nome_regiao_imediata as {{ dbt.type_string() }})) as nome_regiao_imediata,
+        trim(cast(nome_regiao_intermediaria as {{ dbt.type_string() }})) as nome_regiao_intermediaria,
+        cast(capital_uf as {{ dbt.type_int() }}) = 1 as is_capital_uf
     from source
     where id_municipio is not null
 )

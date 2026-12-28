@@ -16,7 +16,7 @@ prefeito_eleito as (
         instrucao as instrucao_prefeito_eleito,
         idade as idade_prefeito_eleito,
         votos as votos_prefeito_eleito,
-        round(pct_votos_validos * 100.0, 2) as pct_votos_prefeito_eleito
+        round(pct_votos_nominais * 100.0, 2) as pct_votos_nominais_prefeito_eleito
     from {{ ref('int_eleicao_candidato_votos') }}
     where cargo = 'prefeito'
       and is_turno_decisivo
@@ -25,8 +25,10 @@ prefeito_eleito as (
 
 comp_prefeito_t1 as (
     select
+        ano_eleicao,
         id_municipio,
-        total_votos_validos as votos_validos_prefeito_t1,
+        teve_segundo_turno,
+        total_votos_nominais as votos_nominais_prefeito_t1,
         qtd_candidatos as qtd_candidatos_prefeito,
         qtd_partidos as qtd_partidos_prefeito,
         pct_candidatas_mulheres as pct_candidatas_prefeito,
@@ -40,8 +42,9 @@ comp_prefeito_t1 as (
 
 comp_vereador as (
     select
+        ano_eleicao,
         id_municipio,
-        total_votos_validos as votos_validos_vereador,
+        total_votos_nominais as votos_nominais_vereador,
         qtd_candidatos as qtd_candidatos_vereador,
         qtd_partidos as qtd_partidos_vereador,
         qtd_eleitos as qtd_vereadores_eleitos,
@@ -52,11 +55,15 @@ comp_vereador as (
       and turno = 1
 ),
 
+-- Use LEFT JOINs so municipalities without a defined elected mayor (e.g., sub judice,
+-- annulled votes, or pending supplementary elections) remain visible in the mart with
+-- is_resultado_prefeito_pendente = true.
 final as (
     select
         e.id_municipio,
         e.nome_municipio,
         e.sigla_uf,
+        e.nome_uf,
         e.regiao_governo,
         e.is_regiao_metropolitana,
         e.is_capital_uf,
@@ -71,9 +78,10 @@ final as (
         e.quartil_pib,
         e.faixa_pib,
         e.perfil_economico,
-        p.ano_eleicao,
+        coalesce(p.ano_eleicao, cp.ano_eleicao, cv.ano_eleicao) as ano_eleicao,
+        p.sequencial_prefeito_eleito is null as is_resultado_prefeito_pendente,
         p.turno_decisivo_prefeito,
-        p.teve_segundo_turno,
+        coalesce(p.teve_segundo_turno, cp.teve_segundo_turno, false) as teve_segundo_turno,
         p.nome_prefeito_eleito,
         p.partido_prefeito_eleito,
         p.genero_prefeito_eleito,
@@ -81,26 +89,26 @@ final as (
         p.instrucao_prefeito_eleito,
         p.idade_prefeito_eleito,
         p.votos_prefeito_eleito,
-        p.pct_votos_prefeito_eleito,
-        cp.votos_validos_prefeito_t1,
+        p.pct_votos_nominais_prefeito_eleito,
+        cp.votos_nominais_prefeito_t1,
         cp.qtd_candidatos_prefeito,
         cp.qtd_partidos_prefeito,
         cp.pct_candidatas_prefeito,
         cp.pct_lider_prefeito_t1,
         cp.margem_prefeito_t1_pp,
         cp.nep_prefeito_t1,
-        cv.votos_validos_vereador,
+        cv.votos_nominais_vereador,
         cv.qtd_candidatos_vereador,
         cv.qtd_partidos_vereador,
         cv.qtd_vereadores_eleitos,
         cv.pct_candidatas_vereador,
         cv.nep_vereador
     from economia as e
-    inner join prefeito_eleito as p
+    left join prefeito_eleito as p
         on e.id_municipio = p.id_municipio
-    inner join comp_prefeito_t1 as cp
+    left join comp_prefeito_t1 as cp
         on e.id_municipio = cp.id_municipio
-    inner join comp_vereador as cv
+    left join comp_vereador as cv
         on e.id_municipio = cv.id_municipio
 )
 

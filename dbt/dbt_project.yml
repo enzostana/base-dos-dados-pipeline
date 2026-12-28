@@ -34,4 +34,7 @@ seeds:
   base_dos_dados_elections_gdp:
     +schema: seeds
     +column_types:
-      id_municipio: varchar
+      id_municipio: "{{ 'STRING' if target.type == 'bigquery' else 'varchar' }}"
+
+flags:
+  duckdb_float_as_double: true

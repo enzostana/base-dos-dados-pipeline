@@ -1,3 +1,9 @@
+-- Nominal vote shares per candidate, municipality, office, and round.
+-- Important: denominator uses nominal candidate votes from br_tse_eleicoes.resultados_candidato_municipio.
+-- For proportional races (vereador), party-list votes (votos de legenda, stored in
+-- br_tse_eleicoes.resultados_partido_municipio) are not included, so pct_votos_nominais
+-- represents share of nominal votes rather than official TSE total valid votes.
+
 with resultados as (
     select * from {{ ref('stg_tse_resultados_municipio') }}
 ),
@@ -29,7 +35,7 @@ totais_pleito as (
         turno,
         id_municipio,
         cargo,
-        sum(votos) as total_votos_validos
+        sum(votos) as total_votos_nominais
     from resultados
     group by 1, 2, 3, 4
 ),
@@ -55,8 +61,9 @@ enriched as (
         c.idade,
         c.situacao,
         r.votos,
-        tp.total_votos_validos,
-        cast(r.votos as double) / nullif(cast(tp.total_votos_validos as double), 0) as pct_votos_validos,
+        tp.total_votos_nominais,
+        cast(r.votos as {{ dbt.type_float() }})
+            / nullif(cast(tp.total_votos_nominais as {{ dbt.type_float() }}), 0) as pct_votos_nominais,
         row_number() over (
             partition by r.ano_eleicao, r.turno, r.id_municipio, r.cargo
             order by r.votos desc, r.sequencial_candidato asc

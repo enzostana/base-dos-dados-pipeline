@@ -1,5 +1,6 @@
--- Fails if candidate valid vote shares within any (election, round, municipality, office)
+-- Fails if candidate nominal vote shares within any (election, round, municipality, office)
 -- do not sum to 1.0 within floating-point tolerance.
+-- Note: for vereador, this checks nominal candidate vote shares (excluding votos de legenda).
 
 with sums as (
     select
@@ -7,11 +8,11 @@ with sums as (
         turno,
         id_municipio,
         cargo,
-        sum(pct_votos_validos) as soma_pct_votos
+        sum(pct_votos_nominais) as soma_pct_votos_nominais
     from {{ ref('int_eleicao_candidato_votos') }}
     group by 1, 2, 3, 4
 )
 
 select *
 from sums
-where abs(soma_pct_votos - 1.0) > 0.0001
+where abs(soma_pct_votos_nominais - 1.0) > 0.0001
